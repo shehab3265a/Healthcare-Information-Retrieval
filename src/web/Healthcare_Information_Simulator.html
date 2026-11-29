@@ -1378,10 +1378,10 @@
   }
 
   function renderPartCConcepts() {
-    const pc = evaluateQuery('"patient care"');
-    const mr = evaluateQuery('"medical research"');
-    const andRes = evaluateQuery('"patient care" AND "medical research"');
-    const andNotRes = evaluateQuery('"patient care" AND NOT "medical research"');
+    const pc = evaluateQuery('"patient care"', "phrase");
+    const mr = evaluateQuery('"medical research"', "phrase");
+    const andRes = evaluateQuery('"patient care" AND "medical research"', "boolean");
+    const andNotRes = evaluateQuery('"patient care" AND NOT "medical research"', "boolean");
 
     // Find a doc that has both "patient" and "care" as words, or show d5 example if present
     const pDocs = Object.keys(irModel.positionalIndex["patient"] || {}).sort(docSortComparator);
