@@ -552,16 +552,16 @@
     </div>
 
     <div class="controls-bar">
-      <div class="control-pill" title="Choose Term Frequency weighting formula">
-        <span>TF Formula:</span>
+      <div class="control-pill" title="Choose which TF values to display; TF-IDF always uses Weighted TF">
+        <span>TF Matrix:</span>
         <select id="tfModeSelect">
-          <option value="log">1 + log₁₀(tf) (SMART)</option>
-          <option value="raw">Raw TF (count)</option>
+          <option value="log">Weighted TF</option>
+          <option value="raw">Raw TF (display only)</option>
         </select>
       </div>
-      <label class="btn btn-teal" for="fileUploadInput">
-        Upload dataset/*.txt
-        <input id="fileUploadInput" type="file" multiple accept=".txt" style="display:none" />
+      <label class="btn btn-teal" for="fileUploadInput" title="Choose the folder containing d1.txt through d10.txt">
+        Upload Dataset Folder
+        <input id="fileUploadInput" type="file" webkitdirectory directory multiple accept=".txt" style="display:none" />
       </label>
       <button class="btn btn-outline-light" id="resetSampleBtn">Reset Sample Dataset</button>
     </div>
@@ -585,8 +585,8 @@
   <section id="tab-dataset" class="tab-panel active">
     <div class="notice">
       <div>
-        <strong>Dataset Status:</strong> <span id="datasetSourceLabel">Built-in sample Healthcare corpus (d1.txt–d10.txt)</span>.
-        Edit any document below or click <strong>Upload dataset/*.txt</strong> to load your repository's exact <code>d1.txt</code>–<code>d10.txt</code> files.
+        <strong>Dataset Status:</strong> <span id="datasetSourceLabel">Official Healthcare project dataset (d1.txt–d10.txt)</span>.
+        Upload the folder containing the ten official text files, or edit a document below.
       </div>
       <span class="mono">Positions start at 1 (1-based)</span>
     </div>
@@ -688,26 +688,34 @@
       </div>
 
       <div class="preset-grid">
-        <button class="preset-btn" data-query='"patient care"'>
+        <button class="preset-btn" data-mode="phrase" data-query='"patient care"'>
           <span class="qtype qtype-phrase">Phrase</span> <code>patient care</code>
         </button>
-        <button class="preset-btn" data-query='"medical research"'>
+        <button class="preset-btn" data-mode="phrase" data-query='"medical research"'>
           <span class="qtype qtype-phrase">Phrase</span> <code>medical research</code>
         </button>
-        <button class="preset-btn" data-query='"patient care" AND "medical research"'>
+        <button class="preset-btn" data-mode="boolean" data-query='"patient care" AND "medical research"'>
           <span class="qtype qtype-bool">Boolean</span> <code>patient care AND medical research</code>
         </button>
-        <button class="preset-btn" data-query='"patient care" AND NOT "medical research"'>
+        <button class="preset-btn" data-mode="boolean" data-query='"patient care" AND NOT "medical research"'>
           <span class="qtype qtype-bool">Boolean</span> <code>patient care AND NOT medical research</code>
         </button>
       </div>
 
+      <div class="toolbar" style="margin-bottom:10px;">
+        <label for="searchModeSelect" style="font-weight:600;font-size:0.84rem;">Search Mode:</label>
+        <select id="searchModeSelect" class="input-text" style="max-width:230px;">
+          <option value="term">Term Search</option>
+          <option value="phrase" selected>Phrase Search</option>
+          <option value="boolean">Boolean Search</option>
+        </select>
+      </div>
       <div class="query-box">
-        <input type="text" id="queryInput" value='"patient care"' placeholder='Enter phrase ("patient care") or Boolean query (patient care AND NOT medical research)' />
+        <input type="text" id="queryInput" value='"patient care"' placeholder='Enter a term, phrase, or Boolean expression' />
         <button class="btn btn-primary" id="runQueryBtn">Run Query &amp; Rank</button>
       </div>
       <div style="font-size:0.78rem; color:var(--muted); margin-bottom:14px;">
-        Syntax supported: multi-word phrases like <code>"patient care"</code> or unquoted phrases (e.g. <code>patient care</code>), plus <code>AND</code>, <code>AND NOT</code>, and <code>OR</code> operators (e.g. <code>patient care AND NOT medical research</code>).
+        Term Search accepts one word. Phrase Search checks consecutive word positions. Boolean Search supports <code>AND</code>, <code>AND NOT</code>, and <code>OR</code>.
       </div>
 
       <div id="queryTrace" class="trace-box"></div>
@@ -754,55 +762,23 @@
 </main>
 
 <script>
-  // --- Default Sample Healthcare Dataset (d1.txt .. d10.txt) ---
+  // --- Official Healthcare Project Dataset (d1.txt .. d10.txt) ---
   const SAMPLE_DOCS = [
-    {
-      id: "d1.txt",
-      text: "Modern hospitals improve patient care through digital health records and medical research. Clinical teams coordinate patient care plans daily while medical research labs evaluate new treatment protocols."
-    },
-    {
-      id: "d2.txt",
-      text: "Primary clinics focus on preventive patient care, early diagnosis, and community vaccination programs. Nurses track patient care outcomes during follow-up visits to reduce hospital readmissions."
-    },
-    {
-      id: "d3.txt",
-      text: "Medical research in genomics and oncology accelerates targeted drug discovery. University medical research centers publish peer-reviewed clinical trial data every quarter."
-    },
-    {
-      id: "d4.txt",
-      text: "Translational medical research connects laboratory breakthroughs directly to bedside patient care. Evidence-based guidelines ensure that patient care benefits rapidly from ongoing medical research."
-    },
-    {
-      id: "d5.txt",
-      text: "A patient needs attentive nursing care after surgery, and medical staff conduct routine research on recovery times and infection control in intensive units."
-      // Contains patient, care, medical, research -> NONE as adjacent phrases! Great test for positional index.
-    },
-    {
-      id: "d6.txt",
-      text: "Telemedicine expands access to patient care for rural communities. Remote monitoring devices support continuous patient care and chronic disease management."
-    },
-    {
-      id: "d7.txt",
-      text: "Medical research on cardiovascular disease highlights the role of nutrition, exercise, and early biomarker screening in lowering mortality rates."
-    },
-    {
-      id: "d8.txt",
-      text: "Emergency departments prioritize rapid triage and quality patient care. Physicians review medical guidelines and clinical research before adopting new trauma procedures."
-      // Has "patient care", plus "medical" and "research" non-adjacent.
-    },
-    {
-      id: "d9.txt",
-      text: "Pharmacogenomics is a growing branch of medical research that studies how genetic variation influences drug metabolism and adverse medication reactions."
-    },
-    {
-      id: "d10.txt",
-      text: "Electronic health records streamline patient care coordination across specialists, pharmacies, and diagnostic laboratories while minimizing prescription errors."
-    }
+    { id: "d1.txt", text: "patient care" },
+    { id: "d2.txt", text: "patient safety needs careful monitoring" },
+    { id: "d3.txt", text: "medical research improves treatment" },
+    { id: "d4.txt", text: "medical treatment supports patient recovery" },
+    { id: "d5.txt", text: "patient care patient safety medical research patient care" },
+    { id: "d6.txt", text: "hospital staff provide patient care" },
+    { id: "d7.txt", text: "clinical teams support patient recovery through treatment" },
+    { id: "d8.txt", text: "medical research uses patient records and clinical data" },
+    { id: "d9.txt", text: "patient monitoring patient monitoring supports care" },
+    { id: "d10.txt", text: "health information systems improve patient safety medical records clinical services" }
   ];
 
   // --- Application State ---
   let docs = JSON.parse(JSON.stringify(SAMPLE_DOCS));
-  let tfMode = "log"; // "log" -> 1 + log10(tf), "raw" -> tf
+  let tfDisplayMode = "log"; // Controls TF matrix display only; TF-IDF always uses Weighted TF.
   let activeMatrix = "tf";
   let irModel = null;
 
@@ -823,7 +799,7 @@
 
   function computeTFWeight(rawCount) {
     if (rawCount <= 0) return 0;
-    return tfMode === "log" ? 1 + Math.log10(rawCount) : rawCount;
+    return 1 + Math.log10(rawCount);
   }
 
   function fmt(num, digits = 4) {
@@ -990,22 +966,32 @@
   }
 
   // --- Parse & Evaluate Phrase or Boolean Query ---
-  function evaluateQuery(rawQuery) {
+  function evaluateQuery(rawQuery, selectedMode = "phrase") {
     const q = rawQuery.trim();
     if (!q) return null;
 
-    // Normalize whitespace while checking Boolean operators (case-insensitive)
-    // Split on AND NOT, AND, OR
     const boolRegex = /\s+(AND\s+NOT|AND|OR)\s+/i;
+    const hasBooleanOperator = boolRegex.test(q);
+    const queryTerms = tokenize(q.replace(/"/g, ""));
 
-    if (!boolRegex.test(q)) {
+    if (selectedMode === "term" && (hasBooleanOperator || queryTerms.length !== 1)) {
+      throw new Error("Term Search accepts exactly one word and no Boolean operators.");
+    }
+    if (selectedMode === "phrase" && hasBooleanOperator) {
+      throw new Error("Phrase Search does not accept Boolean operators. Choose Boolean Search instead.");
+    }
+    if (selectedMode === "boolean" && !hasBooleanOperator) {
+      throw new Error("Boolean Search requires an operator: AND, AND NOT, or OR.");
+    }
+
+    if (!hasBooleanOperator) {
       // Single phrase or single/multi-term phrase query
       const cleanPhrase = q.replace(/"/g, "").trim();
       const res = matchPhrase(cleanPhrase);
       const matchedDocIds = Object.keys(res.matches).sort(docSortComparator);
       const sim = computeQuerySimilarity(res.terms, matchedDocIds);
       return {
-        mode: "phrase",
+        mode: selectedMode === "term" ? "term" : "phrase",
         raw: q,
         subqueries: [{ expr: cleanPhrase, res }],
         operators: [],
@@ -1181,9 +1167,7 @@
     const inspector = document.getElementById("cellInspector");
     const lenBox = document.getElementById("vectorLengthsBox");
 
-    const tfDesc = tfMode === "log"
-      ? "TF weight = 1 + log₁₀(tf) if tf > 0, IDF = log₁₀(N / df), TF-IDF = w_tf × IDF"
-      : "TF weight = raw count (tf), IDF = log₁₀(N / df), TF-IDF = tf × IDF";
+    const tfDesc = "TF-IDF always uses Weighted TF = 1 + log₁₀(tf), IDF = log₁₀(N / df), TF-IDF = Weighted TF × IDF. Use the selector to switch the TF table display only.";
     document.getElementById("formulaSubtitle").textContent = tfDesc;
 
     inspector.style.display = "none";
@@ -1232,7 +1216,7 @@
     const rows = terms.map(t => {
       const cells = irModel.docIds.map(d => {
         let val = 0;
-        if (activeMatrix === "tf") val = tfMode === "log" ? irModel.wTF[t][d] : irModel.rawTF[t][d];
+        if (activeMatrix === "tf") val = tfDisplayMode === "log" ? irModel.wTF[t][d] : irModel.rawTF[t][d];
         else if (activeMatrix === "tfidf") val = irModel.tfidf[t][d];
         else if (activeMatrix === "norm") val = irModel.normTFIDF[t][d];
 
@@ -1240,7 +1224,7 @@
         const bgStyle = val > 0
           ? `background: rgba(15, 118, 110, ${Math.min(0.28, activeMatrix === "norm" ? val * 0.55 : val * 0.14)});`
           : `color:#94a3b8;`;
-        const display = activeMatrix === "tf" && tfMode === "raw"
+        const display = activeMatrix === "tf" && tfDisplayMode === "raw"
           ? raw
           : (activeMatrix === "tf" && raw > 0 ? `${raw} <span style="color:#64748b;font-size:0.72rem;">(${fmt(val, 2)})</span>` : fmt(val, 4));
 
@@ -1273,7 +1257,7 @@
         inspector.innerHTML = `
           <strong>Calculation Inspector → (${escapeHtml(t)}, ${escapeHtml(d)}):</strong><br/>
           • Positions in ${escapeHtml(d)}: [${positions.length ? positions.join(", ") : "none"}] → raw TF = ${raw}<br/>
-          • Weighted TF (${tfMode === "log" ? "1 + log₁₀(tf)" : "raw"}) = ${fmt(w, 4)} &nbsp;|&nbsp; DF = ${dfVal} &nbsp;|&nbsp; IDF = log₁₀(${irModel.N}/${dfVal}) = ${fmt(idfVal, 4)}<br/>
+          • Weighted TF = 1 + log₁₀(tf) = ${fmt(w, 4)} &nbsp;|&nbsp; DF = ${dfVal} &nbsp;|&nbsp; IDF = log₁₀(${irModel.N}/${dfVal}) = ${fmt(idfVal, 4)}<br/>
           • TF-IDF = ${fmt(w, 4)} × ${fmt(idfVal, 4)} = <strong>${fmt(tfidfVal, 4)}</strong> &nbsp;|&nbsp;
           ‖${escapeHtml(d)}‖ = ${fmt(lenVal, 4)} &nbsp;|&nbsp;
           Normalized TF-IDF = ${fmt(tfidfVal, 4)} / ${fmt(lenVal, 4)} = <strong>${fmt(normVal, 4)}</strong>
@@ -1299,9 +1283,16 @@
 
   function renderQueryResults() {
     const rawQuery = document.getElementById("queryInput").value;
-    const out = evaluateQuery(rawQuery);
     const traceEl = document.getElementById("queryTrace");
     const resEl = document.getElementById("queryResults");
+    let out;
+    try {
+      out = evaluateQuery(rawQuery, document.getElementById("searchModeSelect").value);
+    } catch (error) {
+      traceEl.textContent = error.message;
+      resEl.innerHTML = "";
+      return;
+    }
 
     if (!out) {
       traceEl.textContent = "Enter a phrase or Boolean query above.";
@@ -1311,9 +1302,10 @@
 
     // Build Trace Output
     let traceLines = [];
-    if (out.mode === "phrase") {
+    if (out.mode === "phrase" || out.mode === "term") {
       const sq = out.subqueries[0];
-      traceLines.push(`<span class="hl-teal">Mode:</span> Phrase Query → "${escapeHtml(sq.expr)}" (tokens: [${sq.res.terms.join(", ")}])`);
+      const modeLabel = out.mode === "term" ? "Term Query" : "Phrase Query";
+      traceLines.push(`<span class="hl-teal">Mode:</span> ${modeLabel} → "${escapeHtml(sq.expr)}" (tokens: [${sq.res.terms.join(", ")}])`);
       const posDetails = out.matchedDocIds.map(did =>
         `${did}@[${sq.res.matches[did].join(",")}]`
       ).join("  ");
@@ -1344,7 +1336,7 @@
       return;
     }
 
-    const highlightPhrases = out.mode === "phrase"
+    const highlightPhrases = out.mode === "phrase" || out.mode === "term"
       ? [out.subqueries[0].expr]
       : out.subqueries
           .filter((_, idx) => !(idx > 0 && out.operators[idx - 1] === "AND NOT"))
@@ -1357,7 +1349,7 @@
         .join(" + ");
 
       let posInfo = "";
-      if (out.mode === "phrase") {
+      if (out.mode === "phrase" || out.mode === "term") {
         const starts = out.matchPositions[item.docId] || [];
         const len = out.subqueries[0].res.terms.length;
         posInfo = `Positions: ${starts.map(s => len > 1 ? `[${s}–${s + len - 1}]` : `[${s}]`).join(", ")}`;
@@ -1469,9 +1461,8 @@
   });
 
   document.getElementById("tfModeSelect").addEventListener("change", e => {
-    tfMode = e.target.value;
-    refreshAll(false);
-    renderDataset();
+    tfDisplayMode = e.target.value;
+    renderMatrices();
   });
 
   document.getElementById("indexSearch").addEventListener("input", renderPositionalIndex);
@@ -1499,29 +1490,39 @@
   document.querySelectorAll(".preset-btn").forEach(btn => {
     btn.addEventListener("click", () => {
       document.getElementById("queryInput").value = btn.dataset.query;
+      document.getElementById("searchModeSelect").value = btn.dataset.mode || "phrase";
       renderQueryResults();
     });
   });
 
-  // Upload local dataset/*.txt files
+  // Upload the official dataset folder (d1.txt ... d10.txt)
   document.getElementById("fileUploadInput").addEventListener("change", async e => {
-    const files = Array.from(e.target.files || []);
+    const files = Array.from(e.target.files || []).filter(f => f.name.toLowerCase().endsWith(".txt"));
     if (!files.length) return;
+    const expectedNames = Array.from({ length: 10 }, (_, i) => `d${i + 1}.txt`);
+    const actualNames = files.map(f => f.name).sort(docSortComparator);
+    const isExactDataset = files.length === 10 && expectedNames.every((name, i) => actualNames[i] === name);
+    if (!isExactDataset) {
+      alert("Please select the folder containing exactly d1.txt through d10.txt.");
+      e.target.value = "";
+      return;
+    }
     files.sort((a, b) => docSortComparator(a.name, b.name));
-    const loaded = await Promise.all(files.map(f => new Promise(resolve => {
+    const loaded = await Promise.all(files.map(f => new Promise((resolve, reject) => {
       const reader = new FileReader();
       reader.onload = ev => resolve({ id: f.name, text: String(ev.target.result || "") });
+      reader.onerror = () => reject(new Error(`Could not read ${f.name}`));
       reader.readAsText(f);
     })));
     docs = loaded;
-    document.getElementById("datasetSourceLabel").textContent = `Uploaded ${docs.length} local file(s) from your dataset`;
+    document.getElementById("datasetSourceLabel").textContent = "Loaded official Healthcare dataset (10 documents)";
     refreshAll(true);
     e.target.value = "";
   });
 
   document.getElementById("resetSampleBtn").addEventListener("click", () => {
     docs = JSON.parse(JSON.stringify(SAMPLE_DOCS));
-    document.getElementById("datasetSourceLabel").textContent = "Built-in sample Healthcare corpus (d1.txt–d10.txt)";
+    document.getElementById("datasetSourceLabel").textContent = "Official Healthcare project dataset (d1.txt–d10.txt)";
     refreshAll(true);
   });
 
@@ -1551,7 +1552,7 @@
     } else {
       csv = "Term," + irModel.docIds.join(",") + "\n" + irModel.vocab.map(t => {
         const vals = irModel.docIds.map(d => {
-          if (activeMatrix === "tf") return tfMode === "log" ? irModel.wTF[t][d] : irModel.rawTF[t][d];
+          if (activeMatrix === "tf") return tfDisplayMode === "log" ? irModel.wTF[t][d] : irModel.rawTF[t][d];
           if (activeMatrix === "tfidf") return irModel.tfidf[t][d];
           return irModel.normTFIDF[t][d];
         });
