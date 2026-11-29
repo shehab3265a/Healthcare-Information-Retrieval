@@ -1,0 +1,1572 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Healthcare IR Simulator — Spark Positional Index & TF-IDF</title>
+  <style>
+    :root {
+      --bg: #f4f7fb;
+      --surface: #ffffff;
+      --surface-2: #f8fafc;
+      --border: #dce4ef;
+      --text: #0f172a;
+      --muted: #475569;
+      --primary: #0f766e;
+      --primary-light: #ccfbf1;
+      --primary-dark: #115e59;
+      --accent: #2563eb;
+      --accent-light: #dbeafe;
+      --warn: #b45309;
+      --warn-light: #fef3c7;
+      --danger: #b91c1c;
+      --danger-light: #fee2e2;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      --shadow: 0 1px 3px rgba(15, 23, 42, 0.08), 0 1px 2px rgba(15, 23, 42, 0.04);
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: var(--sans);
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+
+    /* Header */
+    header {
+      background: linear-gradient(135deg, #0f172a 0%, #134e4a 100%);
+      color: #fff;
+      padding: 20px 24px;
+      border-bottom: 3px solid #14b8a6;
+    }
+    .header-inner {
+      max-width: 1360px;
+      margin: 0 auto;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 16px;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .brand h1 {
+      margin: 0;
+      font-size: 1.35rem;
+      letter-spacing: -0.01em;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .badge {
+      display: inline-block;
+      font-size: 0.72rem;
+      font-weight: 600;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: rgba(20, 184, 166, 0.2);
+      border: 1px solid rgba(94, 234, 212, 0.5);
+      color: #99f6e4;
+      font-family: var(--mono);
+    }
+    .brand p {
+      margin: 4px 0 0;
+      font-size: 0.85rem;
+      color: #cbd5e1;
+    }
+    .controls-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+    }
+    .control-pill {
+      background: rgba(255, 255, 255, 0.1);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      border-radius: 8px;
+      padding: 6px 10px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.82rem;
+    }
+    .control-pill select {
+      background: #0f172a;
+      color: #fff;
+      border: 1px solid #334155;
+      border-radius: 6px;
+      padding: 4px 8px;
+      font-size: 0.8rem;
+      cursor: pointer;
+    }
+    .btn {
+      border: none;
+      border-radius: 8px;
+      padding: 8px 14px;
+      font-size: 0.84rem;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: background 0.15s, transform 0.05s;
+    }
+    .btn:active { transform: translateY(1px); }
+    .btn-teal { background: #14b8a6; color: #042f2e; }
+    .btn-teal:hover { background: #2dd4bf; }
+    .btn-outline-light {
+      background: rgba(255,255,255,0.12);
+      color: #fff;
+      border: 1px solid rgba(255,255,255,0.28);
+    }
+    .btn-outline-light:hover { background: rgba(255,255,255,0.2); }
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-primary:hover { background: var(--primary-dark); }
+    .btn-secondary {
+      background: var(--surface);
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+    .btn-secondary:hover { background: #f1f5f9; }
+    .btn-sm { padding: 5px 10px; font-size: 0.78rem; }
+
+    /* Main Container */
+    main {
+      max-width: 1360px;
+      margin: 20px auto;
+      padding: 0 20px 40px;
+    }
+
+    /* Stats strip */
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+    .stat-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px 16px;
+      box-shadow: var(--shadow);
+    }
+    .stat-label { font-size: 0.75rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+    .stat-value { font-size: 1.4rem; font-weight: 700; margin-top: 2px; color: var(--primary-dark); font-family: var(--mono); }
+    .stat-sub { font-size: 0.74rem; color: var(--muted); }
+
+    /* Navigation Tabs */
+    .tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      border-bottom: 2px solid var(--border);
+      margin-bottom: 18px;
+    }
+    .tab-btn {
+      background: transparent;
+      border: none;
+      padding: 10px 16px;
+      font-size: 0.88rem;
+      font-weight: 600;
+      color: var(--muted);
+      cursor: pointer;
+      border-bottom: 3px solid transparent;
+      margin-bottom: -2px;
+      border-radius: 6px 6px 0 0;
+    }
+    .tab-btn:hover { color: var(--text); background: rgba(15, 118, 110, 0.06); }
+    .tab-btn.active {
+      color: var(--primary);
+      border-bottom-color: var(--primary);
+      background: var(--surface);
+    }
+    .tab-panel { display: none; }
+    .tab-panel.active { display: block; }
+
+    /* Cards & Panels */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 18px;
+      box-shadow: var(--shadow);
+      margin-bottom: 18px;
+    }
+    .card-header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    .card-title { margin: 0; font-size: 1.05rem; font-weight: 700; }
+    .card-subtitle { margin: 2px 0 0; font-size: 0.82rem; color: var(--muted); }
+
+    .notice {
+      background: #ecfeff;
+      border: 1px solid #a5f3fc;
+      color: #155e75;
+      border-radius: 10px;
+      padding: 10px 14px;
+      font-size: 0.84rem;
+      margin-bottom: 16px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    /* Dataset Grid */
+    .doc-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(380px, 1fr));
+      gap: 14px;
+    }
+    .doc-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px;
+      box-shadow: var(--shadow);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .doc-card-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+    .doc-id {
+      font-family: var(--mono);
+      font-weight: 700;
+      font-size: 0.9rem;
+      background: var(--primary-light);
+      color: var(--primary-dark);
+      padding: 3px 9px;
+      border-radius: 6px;
+    }
+    .doc-meta { font-size: 0.76rem; color: var(--muted); font-family: var(--mono); }
+    textarea.doc-editor {
+      width: 100%;
+      min-height: 76px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 10px;
+      font-family: var(--sans);
+      font-size: 0.84rem;
+      resize: vertical;
+      background: var(--surface-2);
+    }
+    textarea.doc-editor:focus {
+      outline: 2px solid var(--primary);
+      background: #fff;
+    }
+    .token-stream {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+      max-height: 115px;
+      overflow-y: auto;
+      padding: 6px;
+      background: #f8fafc;
+      border: 1px dashed var(--border);
+      border-radius: 8px;
+    }
+    .tok {
+      font-family: var(--mono);
+      font-size: 0.72rem;
+      background: #fff;
+      border: 1px solid #cbd5e1;
+      border-radius: 5px;
+      padding: 2px 6px;
+    }
+    .tok b { color: var(--primary); margin-right: 3px; }
+    .tok.hl { background: #fef08a; border-color: #eab308; }
+
+    /* Spark Pipeline */
+    .pipeline {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+    .pipe-step {
+      background: #0f172a;
+      color: #e2e8f0;
+      border-radius: 10px;
+      padding: 12px;
+      font-family: var(--mono);
+      font-size: 0.75rem;
+      border-left: 4px solid #14b8a6;
+    }
+    .pipe-step .step-title {
+      color: #5eead4;
+      font-weight: 700;
+      margin-bottom: 4px;
+      font-size: 0.78rem;
+    }
+
+    /* Tables */
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      margin-bottom: 12px;
+    }
+    .input-text {
+      padding: 7px 11px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 0.86rem;
+      min-width: 240px;
+    }
+    .input-text:focus { outline: 2px solid var(--primary); }
+    .table-wrap {
+      overflow-x: auto;
+      max-height: 500px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.82rem;
+    }
+    th, td {
+      padding: 8px 10px;
+      border-bottom: 1px solid var(--border);
+      border-right: 1px solid #edf2f7;
+      text-align: left;
+      vertical-align: top;
+    }
+    th {
+      background: #f1f5f9;
+      position: sticky;
+      top: 0;
+      z-index: 2;
+      font-weight: 700;
+      font-size: 0.78rem;
+      color: #334155;
+    }
+    tr:hover td { background: #f8fafc; }
+    .mono { font-family: var(--mono); }
+    .num { text-align: right; font-family: var(--mono); }
+    .posting-chip {
+      display: inline-block;
+      font-family: var(--mono);
+      font-size: 0.75rem;
+      background: #f1f5f9;
+      border: 1px solid #cbd5e1;
+      border-radius: 6px;
+      padding: 2px 7px;
+      margin: 2px 4px 2px 0;
+    }
+    .posting-chip strong { color: var(--primary-dark); }
+
+    /* Subtabs for Matrices */
+    .subtabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+    .subtab-btn {
+      padding: 7px 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      font-size: 0.82rem;
+      font-weight: 600;
+      cursor: pointer;
+      color: var(--muted);
+    }
+    .subtab-btn.active {
+      background: var(--primary);
+      color: #fff;
+      border-color: var(--primary);
+    }
+
+    /* Query Engine */
+    .preset-grid {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+    .preset-btn {
+      background: #f8fafc;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      padding: 7px 12px;
+      font-size: 0.8rem;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .preset-btn:hover { border-color: var(--primary); background: #f0fdfa; }
+    .preset-btn .qtype {
+      font-size: 0.68rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      padding: 1px 6px;
+      border-radius: 4px;
+    }
+    .qtype-phrase { background: var(--accent-light); color: #1d4ed8; }
+    .qtype-bool { background: var(--warn-light); color: var(--warn); }
+
+    .query-box {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    .query-box input {
+      flex: 1;
+      min-width: 260px;
+      padding: 10px 14px;
+      border: 2px solid var(--border);
+      border-radius: 10px;
+      font-family: var(--mono);
+      font-size: 0.92rem;
+    }
+    .query-box input:focus { outline: none; border-color: var(--primary); }
+
+    .trace-box {
+      background: #0f172a;
+      color: #e2e8f0;
+      border-radius: 10px;
+      padding: 14px;
+      font-family: var(--mono);
+      font-size: 0.8rem;
+      line-height: 1.6;
+      margin-bottom: 16px;
+      overflow-x: auto;
+    }
+    .trace-box .hl-teal { color: #5eead4; font-weight: 700; }
+    .trace-box .hl-amber { color: #fcd34d; font-weight: 700; }
+    .trace-box .hl-red { color: #fca5a5; }
+
+    .result-card {
+      border: 1px solid var(--border);
+      border-left: 5px solid var(--primary);
+      border-radius: 10px;
+      padding: 14px;
+      margin-bottom: 12px;
+      background: #fff;
+    }
+    .result-top {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 8px;
+    }
+    .rank-badge {
+      background: var(--primary);
+      color: #fff;
+      font-family: var(--mono);
+      font-weight: 700;
+      font-size: 0.8rem;
+      padding: 3px 9px;
+      border-radius: 999px;
+    }
+    .score-pill {
+      background: var(--accent-light);
+      color: #1e40af;
+      font-family: var(--mono);
+      font-weight: 700;
+      font-size: 0.82rem;
+      padding: 3px 10px;
+      border-radius: 6px;
+    }
+    .snippet {
+      font-size: 0.88rem;
+      color: #1e293b;
+      background: #f8fafc;
+      padding: 10px;
+      border-radius: 8px;
+    }
+    mark.match {
+      background: #fef08a;
+      padding: 1px 3px;
+      border-radius: 3px;
+      font-weight: 600;
+    }
+
+    /* Concepts grid */
+    .concept-card {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 16px;
+      margin-bottom: 12px;
+      background: #fff;
+    }
+    .concept-card h3 { margin: 0 0 8px; font-size: 0.98rem; color: var(--primary-dark); }
+    .concept-live {
+      margin-top: 8px;
+      background: #f0fdfa;
+      border: 1px solid #99f6e4;
+      border-radius: 8px;
+      padding: 10px 12px;
+      font-size: 0.82rem;
+      font-family: var(--mono);
+      color: #134e4a;
+    }
+
+    .cell-clickable { cursor: pointer; }
+    .cell-clickable:hover { outline: 2px solid var(--primary); }
+    .inspect-banner {
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+      margin-bottom: 12px;
+      font-family: var(--mono);
+      font-size: 0.8rem;
+    }
+
+    @media (max-width: 640px) {
+      .doc-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="header-inner">
+    <div class="brand">
+      <h1>
+        Healthcare Information Retrieval Simulator
+        <span class="badge">Apache Spark • Part A & B</span>
+      </h1>
+      <p>Interactive Positional Index, TF / DF / IDF, TF-IDF Normalization, Phrase &amp; Boolean Ranking (d1.txt–d10.txt)</p>
+    </div>
+
+    <div class="controls-bar">
+      <div class="control-pill" title="Choose Term Frequency weighting formula">
+        <span>TF Formula:</span>
+        <select id="tfModeSelect">
+          <option value="log">1 + log₁₀(tf) (SMART)</option>
+          <option value="raw">Raw TF (count)</option>
+        </select>
+      </div>
+      <label class="btn btn-teal" for="fileUploadInput">
+        Upload dataset/*.txt
+        <input id="fileUploadInput" type="file" multiple accept=".txt" style="display:none" />
+      </label>
+      <button class="btn btn-outline-light" id="resetSampleBtn">Reset Sample Dataset</button>
+    </div>
+  </div>
+</header>
+
+<main>
+  <!-- Summary Stats -->
+  <section class="stats-grid" id="statsGrid"></section>
+
+  <!-- Navigation Tabs -->
+  <nav class="tabs" role="tablist">
+    <button class="tab-btn active" data-tab="tab-dataset">1. Dataset (d1–d10)</button>
+    <button class="tab-btn" data-tab="tab-index">2. Part A: Spark Positional Index</button>
+    <button class="tab-btn" data-tab="tab-matrices">3. Part B: TF, DF, IDF &amp; TF-IDF</button>
+    <button class="tab-btn" data-tab="tab-queries">4. Part B: Phrase &amp; Boolean Queries</button>
+    <button class="tab-btn" data-tab="tab-partc">5. Part C: Explanations &amp; Team</button>
+  </nav>
+
+  <!-- TAB 1: DATASET -->
+  <section id="tab-dataset" class="tab-panel active">
+    <div class="notice">
+      <div>
+        <strong>Dataset Status:</strong> <span id="datasetSourceLabel">Built-in sample Healthcare corpus (d1.txt–d10.txt)</span>.
+        Edit any document below or click <strong>Upload dataset/*.txt</strong> to load your repository's exact <code>d1.txt</code>–<code>d10.txt</code> files.
+      </div>
+      <span class="mono">Positions start at 1 (1-based)</span>
+    </div>
+    <div class="doc-grid" id="docGrid"></div>
+  </section>
+
+  <!-- TAB 2: PART A POSITIONAL INDEX -->
+  <section id="tab-index" class="tab-panel">
+    <div class="card">
+      <div class="card-header">
+        <div>
+          <h2 class="card-title">Part A — Spark Positional Index Pipeline</h2>
+          <p class="card-subtitle">Simulates Spark RDD transformations from raw files to sorted 1-based positional postings</p>
+        </div>
+        <button class="btn btn-secondary btn-sm" id="exportIndexBtn">Download Positional Index (.txt)</button>
+      </div>
+
+      <div class="pipeline">
+        <div class="pipe-step">
+          <div class="step-title">1. sc.wholeTextFiles("dataset/")</div>
+          Reads d1.txt … d10.txt as (docId, rawText) RDD pairs.
+        </div>
+        <div class="pipe-step">
+          <div class="step-title">2. flatMap + zipWithIndex(1)</div>
+          Lowercases &amp; tokenizes text, emitting (term, (docId, pos)) with 1-based position.
+        </div>
+        <div class="pipe-step">
+          <div class="step-title">3. groupByKey() / aggregate</div>
+          Groups positions by (term, docId) → {docId: [p1, p2, ...]}.
+        </div>
+        <div class="pipe-step">
+          <div class="step-title">4. sortByKey()</div>
+          Produces sorted Positional Index across <span id="pipeVocabCount">0</span> unique terms.
+        </div>
+      </div>
+
+      <div class="toolbar">
+        <input type="text" id="indexSearch" class="input-text" placeholder="Filter terms (e.g., patient, care, medical, research)..." />
+        <button class="btn btn-secondary btn-sm quick-term" data-term="patient">patient</button>
+        <button class="btn btn-secondary btn-sm quick-term" data-term="care">care</button>
+        <button class="btn btn-secondary btn-sm quick-term" data-term="medical">medical</button>
+        <button class="btn btn-secondary btn-sm quick-term" data-term="research">research</button>
+        <button class="btn btn-secondary btn-sm quick-term" data-term="">Show All</button>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th style="width: 180px;">Term</th>
+              <th style="width: 70px;">DF</th>
+              <th>Document IDs &amp; 1-Based Token Positions</th>
+            </tr>
+          </thead>
+          <tbody id="indexTableBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- TAB 3: PART B MATRICES -->
+  <section id="tab-matrices" class="tab-panel">
+    <div class="card">
+      <div class="card-header">
+        <div>
+          <h2 class="card-title">Part B (Steps 1–4) — Weighting &amp; Normalization Matrices</h2>
+          <p class="card-subtitle" id="formulaSubtitle"></p>
+        </div>
+        <button class="btn btn-secondary btn-sm" id="exportCsvBtn">Export Active Matrix (.csv)</button>
+      </div>
+
+      <div class="subtabs">
+        <button class="subtab-btn active" data-matrix="tf">1. Term Frequency (TF)</button>
+        <button class="subtab-btn" data-matrix="dfidf">2. DF &amp; IDF</button>
+        <button class="subtab-btn" data-matrix="tfidf">3. TF-IDF Matrix</button>
+        <button class="subtab-btn" data-matrix="norm">4. Vector Lengths &amp; Normalized TF-IDF</button>
+      </div>
+
+      <div class="toolbar">
+        <input type="text" id="matrixSearch" class="input-text" placeholder="Filter terms in table..." />
+        <span style="font-size:0.8rem; color:var(--muted);">Tip: Click any numeric cell in TF / TF-IDF / Normalized matrices to inspect the exact calculation.</span>
+      </div>
+
+      <div id="cellInspector" class="inspect-banner" style="display:none;"></div>
+      <div id="vectorLengthsBox" class="inspect-banner" style="display:none;"></div>
+
+      <div class="table-wrap" id="matrixTableContainer"></div>
+    </div>
+  </section>
+
+  <!-- TAB 4: PART B PHRASE & BOOLEAN QUERIES -->
+  <section id="tab-queries" class="tab-panel">
+    <div class="card">
+      <div class="card-header">
+        <div>
+          <h2 class="card-title">Part B (Steps 5–9) — Phrase &amp; Boolean Retrieval Engine</h2>
+          <p class="card-subtitle">Uses Positional Index intersection for phrases, Boolean set logic, and Cosine Similarity for ranking</p>
+        </div>
+      </div>
+
+      <div class="preset-grid">
+        <button class="preset-btn" data-query='"patient care"'>
+          <span class="qtype qtype-phrase">Phrase</span> <code>patient care</code>
+        </button>
+        <button class="preset-btn" data-query='"medical research"'>
+          <span class="qtype qtype-phrase">Phrase</span> <code>medical research</code>
+        </button>
+        <button class="preset-btn" data-query='"patient care" AND "medical research"'>
+          <span class="qtype qtype-bool">Boolean</span> <code>patient care AND medical research</code>
+        </button>
+        <button class="preset-btn" data-query='"patient care" AND NOT "medical research"'>
+          <span class="qtype qtype-bool">Boolean</span> <code>patient care AND NOT medical research</code>
+        </button>
+      </div>
+
+      <div class="query-box">
+        <input type="text" id="queryInput" value='"patient care"' placeholder='Enter phrase ("patient care") or Boolean query (patient care AND NOT medical research)' />
+        <button class="btn btn-primary" id="runQueryBtn">Run Query &amp; Rank</button>
+      </div>
+      <div style="font-size:0.78rem; color:var(--muted); margin-bottom:14px;">
+        Syntax supported: multi-word phrases like <code>"patient care"</code> or unquoted phrases (e.g. <code>patient care</code>), plus <code>AND</code>, <code>AND NOT</code>, and <code>OR</code> operators (e.g. <code>patient care AND NOT medical research</code>).
+      </div>
+
+      <div id="queryTrace" class="trace-box"></div>
+      <div id="queryResults"></div>
+    </div>
+  </section>
+
+  <!-- TAB 5: PART C EXPLANATIONS & TEAM -->
+  <section id="tab-partc" class="tab-panel">
+    <div class="card">
+      <div class="card-header">
+        <div>
+          <h2 class="card-title">Part C — Required Concept Explanations (Live Dataset Examples)</h2>
+          <p class="card-subtitle">Automatically populated using live statistics from the currently loaded d1.txt–d10.txt documents</p>
+        </div>
+      </div>
+      <div id="conceptsContainer"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-header">
+        <div>
+          <h2 class="card-title">Team Members &amp; Responsibilities</h2>
+          <p class="card-subtitle">From repository README.md — Healthcare Information Retrieval Project</p>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th style="width:200px;">Member</th><th>Assigned Responsibility</th></tr>
+          </thead>
+          <tbody>
+            <tr><td><strong>Shehab Mohsen</strong></td><td><strong>Spark Positional Index (Part A):</strong> Read the ten dataset documents using Spark, tokenize the text, build the Positional Index with 1-based token positions, and provide the source code and index output.</td></tr>
+            <tr><td><strong>Youssef Sedky</strong></td><td><strong>TF, DF &amp; IDF:</strong> Calculate and display Term Frequency for every term in every document, Document Frequency for every term, and the corresponding IDF values.</td></tr>
+            <tr><td><strong>Mounir Mohamed</strong></td><td><strong>TF-IDF &amp; Normalization:</strong> Build the TF-IDF matrix, calculate document vector lengths, and produce the Normalized TF-IDF matrix.</td></tr>
+            <tr><td><strong>Ahmed Reda</strong></td><td><strong>Phrase Queries &amp; Ranking:</strong> Implement the assigned phrase queries <code>patient care</code> and <code>medical research</code>, identify matching documents using positional information, calculate similarity scores, and rank the matching documents.</td></tr>
+            <tr><td><strong>Gerges Tamer</strong></td><td><strong>Boolean Queries &amp; Ranking:</strong> Implement <code>patient care AND medical research</code> and <code>patient care AND NOT medical research</code>, display matching documents, and rank the returned documents using similarity scores.</td></tr>
+            <tr><td><strong>Ziad Mamdouh</strong></td><td><strong>Integration, Testing &amp; Documentation:</strong> Integrate the project parts, test the required functions and queries, collect outputs and screenshots, and prepare the explanations and final submission.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+</main>
+
+<script>
+  // --- Default Sample Healthcare Dataset (d1.txt .. d10.txt) ---
+  const SAMPLE_DOCS = [
+    {
+      id: "d1.txt",
+      text: "Modern hospitals improve patient care through digital health records and medical research. Clinical teams coordinate patient care plans daily while medical research labs evaluate new treatment protocols."
+    },
+    {
+      id: "d2.txt",
+      text: "Primary clinics focus on preventive patient care, early diagnosis, and community vaccination programs. Nurses track patient care outcomes during follow-up visits to reduce hospital readmissions."
+    },
+    {
+      id: "d3.txt",
+      text: "Medical research in genomics and oncology accelerates targeted drug discovery. University medical research centers publish peer-reviewed clinical trial data every quarter."
+    },
+    {
+      id: "d4.txt",
+      text: "Translational medical research connects laboratory breakthroughs directly to bedside patient care. Evidence-based guidelines ensure that patient care benefits rapidly from ongoing medical research."
+    },
+    {
+      id: "d5.txt",
+      text: "A patient needs attentive nursing care after surgery, and medical staff conduct routine research on recovery times and infection control in intensive units."
+      // Contains patient, care, medical, research -> NONE as adjacent phrases! Great test for positional index.
+    },
+    {
+      id: "d6.txt",
+      text: "Telemedicine expands access to patient care for rural communities. Remote monitoring devices support continuous patient care and chronic disease management."
+    },
+    {
+      id: "d7.txt",
+      text: "Medical research on cardiovascular disease highlights the role of nutrition, exercise, and early biomarker screening in lowering mortality rates."
+    },
+    {
+      id: "d8.txt",
+      text: "Emergency departments prioritize rapid triage and quality patient care. Physicians review medical guidelines and clinical research before adopting new trauma procedures."
+      // Has "patient care", plus "medical" and "research" non-adjacent.
+    },
+    {
+      id: "d9.txt",
+      text: "Pharmacogenomics is a growing branch of medical research that studies how genetic variation influences drug metabolism and adverse medication reactions."
+    },
+    {
+      id: "d10.txt",
+      text: "Electronic health records streamline patient care coordination across specialists, pharmacies, and diagnostic laboratories while minimizing prescription errors."
+    }
+  ];
+
+  // --- Application State ---
+  let docs = JSON.parse(JSON.stringify(SAMPLE_DOCS));
+  let tfMode = "log"; // "log" -> 1 + log10(tf), "raw" -> tf
+  let activeMatrix = "tf";
+  let irModel = null;
+
+  // --- Helpers ---
+  function escapeHtml(str) {
+    return String(str)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
+  function tokenize(text) {
+    // Lowercase alphanumeric tokens, preserving order for 1-based positions
+    const matches = text.toLowerCase().match(/[a-z0-9]+/g);
+    return matches || [];
+  }
+
+  function computeTFWeight(rawCount) {
+    if (rawCount <= 0) return 0;
+    return tfMode === "log" ? 1 + Math.log10(rawCount) : rawCount;
+  }
+
+  function fmt(num, digits = 4) {
+    if (Math.abs(num) < 1e-12) return "0";
+    return Number(num.toFixed(digits)).toString();
+  }
+
+  function docSortComparator(a, b) {
+    const na = parseInt(a.replace(/\D/g, ""), 10);
+    const nb = parseInt(b.replace(/\D/g, ""), 10);
+    if (!isNaN(na) && !isNaN(nb) && na !== nb) return na - nb;
+    return a.localeCompare(b);
+  }
+
+  // --- Core Spark Positional Index + Retrieval Engine ---
+  function buildIRModel() {
+    const N = docs.length;
+    const docTokens = {};       // docId -> [token1, token2, ...]
+    const positionalIndex = {}; // term -> { docId: [1-based positions] }
+
+    docs.forEach(d => {
+      const tokens = tokenize(d.text);
+      docTokens[d.id] = tokens;
+      tokens.forEach((term, idx) => {
+        const pos = idx + 1; // 1-based token position
+        if (!positionalIndex[term]) positionalIndex[term] = {};
+        if (!positionalIndex[term][d.id]) positionalIndex[term][d.id] = [];
+        positionalIndex[term][d.id].push(pos);
+      });
+    });
+
+    const vocab = Object.keys(positionalIndex).sort();
+    const docIds = docs.map(d => d.id);
+
+    // TF, DF, IDF, TF-IDF
+    const rawTF = {};   // term -> { docId: count }
+    const wTF = {};     // term -> { docId: weighted TF }
+    const df = {};      // term -> number of docs
+    const idf = {};     // term -> log10(N / df)
+    const tfidf = {};   // term -> { docId: wTF * idf }
+
+    vocab.forEach(term => {
+      const postings = positionalIndex[term];
+      const docCount = Object.keys(postings).length;
+      df[term] = docCount;
+      idf[term] = docCount > 0 ? Math.log10(N / docCount) : 0;
+
+      rawTF[term] = {};
+      wTF[term] = {};
+      tfidf[term] = {};
+
+      docIds.forEach(did => {
+        const c = postings[did] ? postings[did].length : 0;
+        const w = computeTFWeight(c);
+        rawTF[term][did] = c;
+        wTF[term][did] = w;
+        tfidf[term][did] = w * idf[term];
+      });
+    });
+
+    // Document Vector Lengths & Normalized TF-IDF
+    const docLengths = {};
+    const normTFIDF = {};
+    vocab.forEach(term => { normTFIDF[term] = {}; });
+
+    docIds.forEach(did => {
+      let sumSq = 0;
+      vocab.forEach(term => {
+        const val = tfidf[term][did];
+        sumSq += val * val;
+      });
+      const len = Math.sqrt(sumSq);
+      docLengths[did] = len;
+
+      vocab.forEach(term => {
+        normTFIDF[term][did] = len > 0 ? tfidf[term][did] / len : 0;
+      });
+    });
+
+    irModel = {
+      N, docIds, vocab, docTokens, positionalIndex,
+      rawTF, wTF, df, idf, tfidf, docLengths, normTFIDF
+    };
+  }
+
+  // --- Phrase Matching using Positional Index ---
+  function matchPhrase(phraseStr) {
+    const terms = tokenize(phraseStr);
+    if (terms.length === 0) return { terms: [], matches: {} };
+
+    // Start with candidate postings of first term
+    const firstPostings = irModel.positionalIndex[terms[0]];
+    if (!firstPostings) return { terms, matches: {} };
+
+    const matches = {}; // docId -> [startPositions]
+    Object.keys(firstPostings).forEach(did => {
+      // Check all subsequent terms exist in same document
+      for (let i = 1; i < terms.length; i++) {
+        if (!irModel.positionalIndex[terms[i]] || !irModel.positionalIndex[terms[i]][did]) {
+          return;
+        }
+      }
+      const startPositions = firstPostings[did];
+      const validStarts = [];
+      startPositions.forEach(p => {
+        let ok = true;
+        for (let offset = 1; offset < terms.length; offset++) {
+          const nextPositions = irModel.positionalIndex[terms[offset]][did];
+          if (!nextPositions.includes(p + offset)) {
+            ok = false;
+            break;
+          }
+        }
+        if (ok) validStarts.push(p);
+      });
+      if (validStarts.length > 0) {
+        matches[did] = validStarts;
+      }
+    });
+
+    return { terms, matches };
+  }
+
+  // --- Cosine Similarity for a list of positive query terms ---
+  function computeQuerySimilarity(queryTerms, candidateDocIds) {
+    const qCounts = {};
+    queryTerms.forEach(t => { qCounts[t] = (qCounts[t] || 0) + 1; });
+
+    const qWeights = {};
+    let qSumSq = 0;
+    Object.keys(qCounts).forEach(t => {
+      const idfVal = irModel.idf[t] !== undefined ? irModel.idf[t] : 0;
+      const w = computeTFWeight(qCounts[t]) * idfVal;
+      qWeights[t] = w;
+      qSumSq += w * w;
+    });
+    const qLen = Math.sqrt(qSumSq);
+
+    const qNorm = {};
+    Object.keys(qWeights).forEach(t => {
+      qNorm[t] = qLen > 0 ? qWeights[t] / qLen : 0;
+    });
+
+    const scores = candidateDocIds.map(did => {
+      let dot = 0;
+      const contributions = [];
+      Object.keys(qNorm).forEach(t => {
+        const dVal = irModel.normTFIDF[t] ? irModel.normTFIDF[t][did] : 0;
+        const prod = qNorm[t] * dVal;
+        dot += prod;
+        if (prod > 0) {
+          contributions.push({ term: t, qNorm: qNorm[t], dNorm: dVal, prod });
+        }
+      });
+      return { docId: did, score: dot, contributions };
+    });
+
+    scores.sort((a, b) => {
+      if (Math.abs(b.score - a.score) > 1e-12) return b.score - a.score;
+      return docSortComparator(a.docId, b.docId);
+    });
+
+    return { qCounts, qWeights, qLen, qNorm, scores };
+  }
+
+  // --- Parse & Evaluate Phrase or Boolean Query ---
+  function evaluateQuery(rawQuery) {
+    const q = rawQuery.trim();
+    if (!q) return null;
+
+    // Normalize whitespace while checking Boolean operators (case-insensitive)
+    // Split on AND NOT, AND, OR
+    const boolRegex = /\s+(AND\s+NOT|AND|OR)\s+/i;
+
+    if (!boolRegex.test(q)) {
+      // Single phrase or single/multi-term phrase query
+      const cleanPhrase = q.replace(/"/g, "").trim();
+      const res = matchPhrase(cleanPhrase);
+      const matchedDocIds = Object.keys(res.matches).sort(docSortComparator);
+      const sim = computeQuerySimilarity(res.terms, matchedDocIds);
+      return {
+        mode: "phrase",
+        raw: q,
+        subqueries: [{ expr: cleanPhrase, res }],
+        operators: [],
+        matchedDocIds,
+        matchPositions: res.matches,
+        positiveTerms: res.terms,
+        sim
+      };
+    }
+
+    // Tokenize Boolean expression into operands & operators
+    const parts = q.split(/\s+(AND\s+NOT|AND|OR)\s+/i);
+    const subqueries = [];
+    const operators = [];
+
+    for (let i = 0; i < parts.length; i++) {
+      if (i % 2 === 0) {
+        const expr = parts[i].replace(/"/g, "").trim();
+        const res = matchPhrase(expr);
+        subqueries.push({ expr, res, docSet: new Set(Object.keys(res.matches)) });
+      } else {
+        operators.push(parts[i].toUpperCase().replace(/\s+/g, " "));
+      }
+    }
+
+    let currentSet = new Set(subqueries[0].docSet);
+    let positiveTerms = [...subqueries[0].res.terms];
+
+    for (let i = 0; i < operators.length; i++) {
+      const op = operators[i];
+      const nextSub = subqueries[i + 1];
+      if (op === "AND") {
+        currentSet = new Set([...currentSet].filter(d => nextSub.docSet.has(d)));
+        positiveTerms.push(...nextSub.res.terms);
+      } else if (op === "AND NOT") {
+        currentSet = new Set([...currentSet].filter(d => !nextSub.docSet.has(d)));
+        // Negative clause terms are excluded from query ranking vector
+      } else if (op === "OR") {
+        currentSet = new Set([...currentSet, ...nextSub.docSet]);
+        positiveTerms.push(...nextSub.res.terms);
+      }
+    }
+
+    const matchedDocIds = [...currentSet].sort(docSortComparator);
+    const sim = computeQuerySimilarity(positiveTerms, matchedDocIds);
+
+    // Collect positional highlights for matched docs from positive subqueries
+    const matchPositions = {};
+    matchedDocIds.forEach(did => {
+      const allPos = [];
+      subqueries.forEach((sq, idx) => {
+        const isNegated = idx > 0 && operators[idx - 1] === "AND NOT";
+        if (!isNegated && sq.res.matches[did]) {
+          sq.res.matches[did].forEach(p => {
+            allPos.push({ start: p, len: sq.res.terms.length, phrase: sq.expr });
+          });
+        }
+      });
+      matchPositions[did] = allPos;
+    });
+
+    return {
+      mode: "boolean",
+      raw: q,
+      subqueries,
+      operators,
+      matchedDocIds,
+      matchPositions,
+      positiveTerms,
+      sim
+    };
+  }
+
+  // --- Render Functions ---
+  function renderStats() {
+    const totalTokens = Object.values(irModel.docTokens).reduce((s, arr) => s + arr.length, 0);
+    const pcCount = Object.keys(matchPhrase("patient care").matches).length;
+    const mrCount = Object.keys(matchPhrase("medical research").matches).length;
+
+    document.getElementById("statsGrid").innerHTML = `
+      <div class="stat-card">
+        <div class="stat-label">Documents (N)</div>
+        <div class="stat-value">${irModel.N}</div>
+        <div class="stat-sub">d1.txt – d${irModel.N}.txt</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Total Tokens</div>
+        <div class="stat-value">${totalTokens}</div>
+        <div class="stat-sub">1-based positions per doc</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Vocabulary Size</div>
+        <div class="stat-value">${irModel.vocab.length}</div>
+        <div class="stat-sub">Unique indexed terms</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">"patient care"</div>
+        <div class="stat-value">${pcCount} docs</div>
+        <div class="stat-sub">Positional phrase match</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">"medical research"</div>
+        <div class="stat-value">${mrCount} docs</div>
+        <div class="stat-sub">Positional phrase match</div>
+      </div>
+    `;
+    document.getElementById("pipeVocabCount").textContent = irModel.vocab.length;
+  }
+
+  function renderDataset() {
+    const grid = document.getElementById("docGrid");
+    grid.innerHTML = docs.map((d, idx) => {
+      const tokens = irModel.docTokens[d.id] || [];
+      const tokenHtml = tokens.map((t, i) =>
+        `<span class="tok"><b>${i + 1}</b>${escapeHtml(t)}</span>`
+      ).join("");
+      return `
+        <div class="doc-card">
+          <div class="doc-card-head">
+            <span class="doc-id">${escapeHtml(d.id)}</span>
+            <span class="doc-meta">${tokens.length} tokens • ‖d‖ = ${fmt(irModel.docLengths[d.id], 3)}</span>
+          </div>
+          <textarea class="doc-editor" data-idx="${idx}">${escapeHtml(d.text)}</textarea>
+          <div class="token-stream" title="1-based token positions">${tokenHtml}</div>
+        </div>
+      `;
+    }).join("");
+
+    grid.querySelectorAll(".doc-editor").forEach(ta => {
+      ta.addEventListener("input", e => {
+        const i = parseInt(e.target.dataset.idx, 10);
+        docs[i].text = e.target.value;
+        document.getElementById("datasetSourceLabel").textContent = "Custom / Edited Dataset";
+        refreshAll(false);
+        // Update only token stream & meta inside this card to avoid losing textarea focus
+        const card = e.target.closest(".doc-card");
+        const tokens = irModel.docTokens[docs[i].id];
+        card.querySelector(".doc-meta").textContent = `${tokens.length} tokens • ‖d‖ = ${fmt(irModel.docLengths[docs[i].id], 3)}`;
+        card.querySelector(".token-stream").innerHTML = tokens.map((t, k) =>
+          `<span class="tok"><b>${k + 1}</b>${escapeHtml(t)}</span>`
+        ).join("");
+      });
+    });
+  }
+
+  function renderPositionalIndex() {
+    const filter = document.getElementById("indexSearch").value.trim().toLowerCase();
+    const rows = irModel.vocab
+      .filter(t => !filter || t.includes(filter))
+      .map(term => {
+        const postings = irModel.positionalIndex[term];
+        const chips = Object.keys(postings)
+          .sort(docSortComparator)
+          .map(did => `<span class="posting-chip"><strong>${escapeHtml(did)}</strong>: [${postings[did].join(", ")}]</span>`)
+          .join("");
+        return `
+          <tr>
+            <td class="mono"><strong>${escapeHtml(term)}</strong></td>
+            <td class="num">${irModel.df[term]}</td>
+            <td>${chips}</td>
+          </tr>
+        `;
+      }).join("");
+
+    document.getElementById("indexTableBody").innerHTML =
+      rows || `<tr><td colspan="3" style="text-align:center;color:var(--muted);">No matching terms found.</td></tr>`;
+  }
+
+  function renderMatrices() {
+    const filter = document.getElementById("matrixSearch").value.trim().toLowerCase();
+    const terms = irModel.vocab.filter(t => !filter || t.includes(filter));
+    const container = document.getElementById("matrixTableContainer");
+    const inspector = document.getElementById("cellInspector");
+    const lenBox = document.getElementById("vectorLengthsBox");
+
+    const tfDesc = tfMode === "log"
+      ? "TF weight = 1 + log₁₀(tf) if tf > 0, IDF = log₁₀(N / df), TF-IDF = w_tf × IDF"
+      : "TF weight = raw count (tf), IDF = log₁₀(N / df), TF-IDF = tf × IDF";
+    document.getElementById("formulaSubtitle").textContent = tfDesc;
+
+    inspector.style.display = "none";
+
+    if (activeMatrix === "norm") {
+      lenBox.style.display = "block";
+      lenBox.innerHTML = `<strong>Document Vector Lengths (‖dᵢ‖₂ = √Σ(TF-IDF²)):</strong> ` +
+        irModel.docIds.map(d => `${escapeHtml(d)}: <b>${fmt(irModel.docLengths[d], 4)}</b>`).join(" &nbsp;|&nbsp; ");
+    } else {
+      lenBox.style.display = "none";
+    }
+
+    if (activeMatrix === "dfidf") {
+      container.innerHTML = `
+        <table>
+          <thead>
+            <tr>
+              <th>Term</th>
+              <th class="num">Total Corpus TF</th>
+              <th class="num">DF (docs)</th>
+              <th class="num">N / DF</th>
+              <th class="num">IDF = log₁₀(N / DF)</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${terms.map(t => {
+              const tot = irModel.docIds.reduce((s, d) => s + irModel.rawTF[t][d], 0);
+              return `
+                <tr>
+                  <td class="mono"><strong>${escapeHtml(t)}</strong></td>
+                  <td class="num">${tot}</td>
+                  <td class="num">${irModel.df[t]}</td>
+                  <td class="num">${fmt(irModel.N / irModel.df[t], 3)}</td>
+                  <td class="num"><strong>${fmt(irModel.idf[t], 4)}</strong></td>
+                </tr>
+              `;
+            }).join("")}
+          </tbody>
+        </table>
+      `;
+      return;
+    }
+
+    // Matrix tables: tf, tfidf, norm
+    const headers = irModel.docIds.map(d => `<th class="num">${escapeHtml(d)}</th>`).join("");
+    const rows = terms.map(t => {
+      const cells = irModel.docIds.map(d => {
+        let val = 0;
+        if (activeMatrix === "tf") val = tfMode === "log" ? irModel.wTF[t][d] : irModel.rawTF[t][d];
+        else if (activeMatrix === "tfidf") val = irModel.tfidf[t][d];
+        else if (activeMatrix === "norm") val = irModel.normTFIDF[t][d];
+
+        const raw = irModel.rawTF[t][d];
+        const bgStyle = val > 0
+          ? `background: rgba(15, 118, 110, ${Math.min(0.28, activeMatrix === "norm" ? val * 0.55 : val * 0.14)});`
+          : `color:#94a3b8;`;
+        const display = activeMatrix === "tf" && tfMode === "raw"
+          ? raw
+          : (activeMatrix === "tf" && raw > 0 ? `${raw} <span style="color:#64748b;font-size:0.72rem;">(${fmt(val, 2)})</span>` : fmt(val, 4));
+
+        return `<td class="num cell-clickable" style="${bgStyle}" data-term="${escapeHtml(t)}" data-doc="${escapeHtml(d)}">${display}</td>`;
+      }).join("");
+      return `<tr><td class="mono"><strong>${escapeHtml(t)}</strong></td>${cells}</tr>`;
+    }).join("");
+
+    container.innerHTML = `
+      <table>
+        <thead><tr><th>Term</th>${headers}</tr></thead>
+        <tbody>${rows}</tbody>
+      </table>
+    `;
+
+    container.querySelectorAll(".cell-clickable").forEach(td => {
+      td.addEventListener("click", () => {
+        const t = td.dataset.term;
+        const d = td.dataset.doc;
+        const raw = irModel.rawTF[t][d];
+        const w = irModel.wTF[t][d];
+        const dfVal = irModel.df[t];
+        const idfVal = irModel.idf[t];
+        const tfidfVal = irModel.tfidf[t][d];
+        const lenVal = irModel.docLengths[d];
+        const normVal = irModel.normTFIDF[t][d];
+        const positions = (irModel.positionalIndex[t] && irModel.positionalIndex[t][d]) || [];
+
+        inspector.style.display = "block";
+        inspector.innerHTML = `
+          <strong>Calculation Inspector → (${escapeHtml(t)}, ${escapeHtml(d)}):</strong><br/>
+          • Positions in ${escapeHtml(d)}: [${positions.length ? positions.join(", ") : "none"}] → raw TF = ${raw}<br/>
+          • Weighted TF (${tfMode === "log" ? "1 + log₁₀(tf)" : "raw"}) = ${fmt(w, 4)} &nbsp;|&nbsp; DF = ${dfVal} &nbsp;|&nbsp; IDF = log₁₀(${irModel.N}/${dfVal}) = ${fmt(idfVal, 4)}<br/>
+          • TF-IDF = ${fmt(w, 4)} × ${fmt(idfVal, 4)} = <strong>${fmt(tfidfVal, 4)}</strong> &nbsp;|&nbsp;
+          ‖${escapeHtml(d)}‖ = ${fmt(lenVal, 4)} &nbsp;|&nbsp;
+          Normalized TF-IDF = ${fmt(tfidfVal, 4)} / ${fmt(lenVal, 4)} = <strong>${fmt(normVal, 4)}</strong>
+        `;
+      });
+    });
+  }
+
+  function highlightDocumentText(text, targetPhrases) {
+    let html = escapeHtml(text);
+    // Highlight each phrase (case-insensitive word boundary)
+    const unique = [...new Set(targetPhrases.filter(Boolean))];
+    unique.sort((a, b) => b.length - a.length);
+    unique.forEach(ph => {
+      const words = tokenize(ph);
+      if (words.length === 0) return;
+      const pattern = words.map(w => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("\\W+");
+      const rx = new RegExp(`\\b(${pattern})\\b`, "gi");
+      html = html.replace(rx, '<mark class="match">$1</mark>');
+    });
+    return html;
+  }
+
+  function renderQueryResults() {
+    const rawQuery = document.getElementById("queryInput").value;
+    const out = evaluateQuery(rawQuery);
+    const traceEl = document.getElementById("queryTrace");
+    const resEl = document.getElementById("queryResults");
+
+    if (!out) {
+      traceEl.textContent = "Enter a phrase or Boolean query above.";
+      resEl.innerHTML = "";
+      return;
+    }
+
+    // Build Trace Output
+    let traceLines = [];
+    if (out.mode === "phrase") {
+      const sq = out.subqueries[0];
+      traceLines.push(`<span class="hl-teal">Mode:</span> Phrase Query → "${escapeHtml(sq.expr)}" (tokens: [${sq.res.terms.join(", ")}])`);
+      const posDetails = out.matchedDocIds.map(did =>
+        `${did}@[${sq.res.matches[did].join(",")}]`
+      ).join("  ");
+      traceLines.push(`<span class="hl-teal">Positional Intersection:</span> ${out.matchedDocIds.length} matching docs → ${posDetails || "None"}`);
+    } else {
+      traceLines.push(`<span class="hl-teal">Mode:</span> Boolean Query → ${escapeHtml(out.raw)}`);
+      out.subqueries.forEach((sq, idx) => {
+        const docsList = [...sq.docSet].sort(docSortComparator).join(", ") || "∅";
+        const tag = idx > 0 && out.operators[idx - 1] === "AND NOT" ? `<span class="hl-red">(NOT)</span> ` : "";
+        traceLines.push(`  • ${tag}Phrase "${escapeHtml(sq.expr)}" → { ${docsList} }`);
+      });
+      traceLines.push(`<span class="hl-amber">Boolean Set Result:</span> { ${out.matchedDocIds.join(", ") || "∅"} }`);
+    }
+
+    const qVecStr = Object.keys(out.sim.qNorm)
+      .map(t => `${t}: ${fmt(out.sim.qNorm[t], 4)}`)
+      .join(", ");
+    traceLines.push(`<span class="hl-teal">Normalized Query Vector (positive terms):</span> { ${qVecStr || "∅"} }`);
+    traceEl.innerHTML = traceLines.join("<br/>");
+
+    // Build Ranked Cards
+    if (out.sim.scores.length === 0) {
+      resEl.innerHTML = `
+        <div class="card" style="text-align:center;color:var(--muted);">
+          No documents matched your query.
+        </div>
+      `;
+      return;
+    }
+
+    const highlightPhrases = out.mode === "phrase"
+      ? [out.subqueries[0].expr]
+      : out.subqueries
+          .filter((_, idx) => !(idx > 0 && out.operators[idx - 1] === "AND NOT"))
+          .map(sq => sq.expr);
+
+    resEl.innerHTML = out.sim.scores.map((item, idx) => {
+      const docObj = docs.find(d => d.id === item.docId);
+      const breakdown = item.contributions
+        .map(c => `${escapeHtml(c.term)} (${fmt(c.qNorm,3)} × ${fmt(c.dNorm,3)} = ${fmt(c.prod,4)})`)
+        .join(" + ");
+
+      let posInfo = "";
+      if (out.mode === "phrase") {
+        const starts = out.matchPositions[item.docId] || [];
+        const len = out.subqueries[0].res.terms.length;
+        posInfo = `Positions: ${starts.map(s => len > 1 ? `[${s}–${s + len - 1}]` : `[${s}]`).join(", ")}`;
+      } else {
+        const hits = out.matchPositions[item.docId] || [];
+        posInfo = hits.map(h => `"${escapeHtml(h.phrase)}"@[${h.start}–${h.start + h.len - 1}]`).join(", ");
+      }
+
+      return `
+        <div class="result-card">
+          <div class="result-top">
+            <div style="display:flex;align-items:center;gap:10px;">
+              <span class="rank-badge">Rank #${idx + 1}</span>
+              <strong class="mono" style="font-size:1rem;">${escapeHtml(item.docId)}</strong>
+              <span class="mono" style="font-size:0.78rem;color:var(--muted);">${posInfo}</span>
+            </div>
+            <span class="score-pill">Cosine Similarity = ${fmt(item.score, 4)}</span>
+          </div>
+          <div class="snippet">${highlightDocumentText(docObj.text, highlightPhrases)}</div>
+          <div class="mono" style="font-size:0.75rem;color:var(--muted);margin-top:8px;">
+            Dot Product: ${breakdown || "0"}
+          </div>
+        </div>
+      `;
+    }).join("");
+  }
+
+  function renderPartCConcepts() {
+    const pc = evaluateQuery('"patient care"');
+    const mr = evaluateQuery('"medical research"');
+    const andRes = evaluateQuery('"patient care" AND "medical research"');
+    const andNotRes = evaluateQuery('"patient care" AND NOT "medical research"');
+
+    // Find a doc that has both "patient" and "care" as words, or show d5 example if present
+    const pDocs = Object.keys(irModel.positionalIndex["patient"] || {}).sort(docSortComparator);
+    const cDocs = Object.keys(irModel.positionalIndex["care"] || {}).sort(docSortComparator);
+    const pcDocs = pc ? pc.matchedDocIds : [];
+    const nonAdjacent = pDocs.filter(d => cDocs.includes(d) && !pcDocs.includes(d));
+
+    const sampleTerm = irModel.vocab.includes("patient") ? "patient" : irModel.vocab[0];
+    const maxDoc = irModel.docIds.reduce((best, d) =>
+      irModel.docLengths[d] > irModel.docLengths[best] ? d : best, irModel.docIds[0]);
+
+    document.getElementById("conceptsContainer").innerHTML = `
+      <div class="concept-card">
+        <h3>1. How Positional Information Supports Phrase Queries</h3>
+        <p>A standard inverted index only records which documents contain each word, so it cannot verify word order or adjacency. A <strong>Positional Index</strong> stores every 1-based token position per document, allowing the engine to check whether <code>pos(term₂) = pos(term₁) + 1</code>.</p>
+        <div class="concept-live">
+          Live Example ("patient care"): "patient" appears in {${pDocs.join(", ") || "∅"}} and "care" appears in {${cDocs.join(", ") || "∅"}}.
+          ${nonAdjacent.length ? `Notice ${nonAdjacent.join(", ")} contain both words separately, so positional checking correctly filters them out and returns only adjacent matches: {${pcDocs.join(", ")}}.` : `Positional adjacency matches: {${pcDocs.join(", ") || "∅"}}.`}
+        </div>
+      </div>
+
+      <div class="concept-card">
+        <h3>2. Relationship Between DF and IDF, and Why Repeated Terms Affect TF</h3>
+        <p><strong>Term Frequency (TF)</strong> increases when a term repeats within a single document, signaling stronger local relevance (though sublinear scaling like <code>1 + log₁₀(tf)</code> prevents spam from dominating). <strong>Document Frequency (DF)</strong> counts how many documents contain the term, and <code>IDF = log₁₀(N / DF)</code> is inversely proportional to DF—common terms across many documents receive low IDF, while rare discriminative terms receive high IDF.</p>
+        <div class="concept-live">
+          Live Example: Term "${escapeHtml(sampleTerm)}" appears in DF = ${irModel.df[sampleTerm]} / ${irModel.N} docs → IDF = log₁₀(${irModel.N}/${irModel.df[sampleTerm]}) = ${fmt(irModel.idf[sampleTerm], 4)}.
+        </div>
+      </div>
+
+      <div class="concept-card">
+        <h3>3. Purpose of TF-IDF and Vector Normalization</h3>
+        <p><strong>TF-IDF</strong> balances local importance (TF) against global rarity (IDF). However, longer documents naturally accumulate larger raw TF-IDF weights. <strong>L2 Vector Normalization</strong> divides each document's TF-IDF vector by its Euclidean length <code>‖d‖ = √Σ(TF-IDF²)</code> so every document becomes a unit vector, enabling fair length-independent comparison.</p>
+        <div class="concept-live">
+          Live Example: Longest vector norm currently is ${escapeHtml(maxDoc)} with ‖d‖ = ${fmt(irModel.docLengths[maxDoc], 4)}; dividing by ‖d‖ scales its vector to unit length 1.0000.
+        </div>
+      </div>
+
+      <div class="concept-card">
+        <h3>4. How Similarity Scores Are Used to Rank Documents</h3>
+        <p>By projecting both the query and documents into the same normalized TF-IDF vector space, <strong>Cosine Similarity</strong> computes their dot product: <code>sim(q, d) = Σ (q̂ₜ · d̂ₜ)</code>. Matching documents are sorted in descending order of similarity score so the most relevant documents appear first.</p>
+        <div class="concept-live">
+          Live Example ("patient care" ranking): ${pc && pc.sim.scores.length ? pc.sim.scores.map((s, i) => `#${i+1} ${s.docId} (${fmt(s.score,4)})`).join(" > ") : "No matches"}
+        </div>
+      </div>
+
+      <div class="concept-card">
+        <h3>5. Difference Between <code>AND</code> and <code>AND NOT</code> (Dataset Examples)</h3>
+        <p><code>A AND B</code> computes set intersection (documents containing <em>both</em> phrases), narrowing results to documents covering both topics. <code>A AND NOT B</code> computes set difference (documents containing <code>A</code> while <em>excluding</em> any document containing <code>B</code>), isolating one topic without the other.</p>
+        <div class="concept-live">
+          • "patient care" matches: {${pc ? pc.matchedDocIds.join(", ") : ""}}<br/>
+          • "medical research" matches: {${mr ? mr.matchedDocIds.join(", ") : ""}}<br/>
+          • "patient care AND medical research": {${andRes ? andRes.matchedDocIds.join(", ") : ""}} (intersection)<br/>
+          • "patient care AND NOT medical research": {${andNotRes ? andNotRes.matchedDocIds.join(", ") : ""}} (difference)
+        </div>
+      </div>
+    `;
+  }
+
+  function refreshAll(reRenderDataset = true) {
+    buildIRModel();
+    renderStats();
+    if (reRenderDataset) renderDataset();
+    renderPositionalIndex();
+    renderMatrices();
+    renderQueryResults();
+    renderPartCConcepts();
+  }
+
+  // --- Event Wiring ---
+  document.querySelectorAll(".tab-btn").forEach(btn => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+      document.querySelectorAll(".tab-panel").forEach(p => p.classList.remove("active"));
+      btn.classList.add("active");
+      document.getElementById(btn.dataset.tab).classList.add("active");
+    });
+  });
+
+  document.getElementById("tfModeSelect").addEventListener("change", e => {
+    tfMode = e.target.value;
+    refreshAll(false);
+    renderDataset();
+  });
+
+  document.getElementById("indexSearch").addEventListener("input", renderPositionalIndex);
+  document.querySelectorAll(".quick-term").forEach(btn => {
+    btn.addEventListener("click", () => {
+      document.getElementById("indexSearch").value = btn.dataset.term;
+      renderPositionalIndex();
+    });
+  });
+
+  document.querySelectorAll(".subtab-btn").forEach(btn => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll(".subtab-btn").forEach(b => b.classList.remove("active"));
+      btn.classList.add("active");
+      activeMatrix = btn.dataset.matrix;
+      renderMatrices();
+    });
+  });
+  document.getElementById("matrixSearch").addEventListener("input", renderMatrices);
+
+  document.getElementById("runQueryBtn").addEventListener("click", renderQueryResults);
+  document.getElementById("queryInput").addEventListener("keydown", e => {
+    if (e.key === "Enter") renderQueryResults();
+  });
+  document.querySelectorAll(".preset-btn").forEach(btn => {
+    btn.addEventListener("click", () => {
+      document.getElementById("queryInput").value = btn.dataset.query;
+      renderQueryResults();
+    });
+  });
+
+  // Upload local dataset/*.txt files
+  document.getElementById("fileUploadInput").addEventListener("change", async e => {
+    const files = Array.from(e.target.files || []);
+    if (!files.length) return;
+    files.sort((a, b) => docSortComparator(a.name, b.name));
+    const loaded = await Promise.all(files.map(f => new Promise(resolve => {
+      const reader = new FileReader();
+      reader.onload = ev => resolve({ id: f.name, text: String(ev.target.result || "") });
+      reader.readAsText(f);
+    })));
+    docs = loaded;
+    document.getElementById("datasetSourceLabel").textContent = `Uploaded ${docs.length} local file(s) from your dataset`;
+    refreshAll(true);
+    e.target.value = "";
+  });
+
+  document.getElementById("resetSampleBtn").addEventListener("click", () => {
+    docs = JSON.parse(JSON.stringify(SAMPLE_DOCS));
+    document.getElementById("datasetSourceLabel").textContent = "Built-in sample Healthcare corpus (d1.txt–d10.txt)";
+    refreshAll(true);
+  });
+
+  // Export Positional Index (.txt)
+  document.getElementById("exportIndexBtn").addEventListener("click", () => {
+    const lines = irModel.vocab.map(t => {
+      const p = Object.keys(irModel.positionalIndex[t])
+        .sort(docSortComparator)
+        .map(d => `${d}: [${irModel.positionalIndex[t][d].join(", ")}]`)
+        .join("; ");
+      return `${t} (DF=${irModel.df[t]}) -> ${p}`;
+    });
+    const blob = new Blob([lines.join("\n")], { type: "text/plain" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "positional_index.txt";
+    a.click();
+  });
+
+  // Export Active Matrix (.csv)
+  document.getElementById("exportCsvBtn").addEventListener("click", () => {
+    let csv = "";
+    if (activeMatrix === "dfidf") {
+      csv = "Term,DF,N_over_DF,IDF\n" + irModel.vocab.map(t =>
+        `${t},${irModel.df[t]},${irModel.N / irModel.df[t]},${irModel.idf[t]}`
+      ).join("\n");
+    } else {
+      csv = "Term," + irModel.docIds.join(",") + "\n" + irModel.vocab.map(t => {
+        const vals = irModel.docIds.map(d => {
+          if (activeMatrix === "tf") return tfMode === "log" ? irModel.wTF[t][d] : irModel.rawTF[t][d];
+          if (activeMatrix === "tfidf") return irModel.tfidf[t][d];
+          return irModel.normTFIDF[t][d];
+        });
+        return `${t},${vals.join(",")}`;
+      }).join("\n");
+    }
+    const blob = new Blob([csv], { type: "text/csv" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = `healthcare_ir_${activeMatrix}.csv`;
+    a.click();
+  });
+
+  // Initialize
+  refreshAll(true);
+</script>
+</body>
+</html>
