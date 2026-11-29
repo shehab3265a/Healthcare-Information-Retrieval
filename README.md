@@ -6,6 +6,14 @@ This project implements a Healthcare Information Retrieval system using Apache S
 
 The project is divided into three parts: building a Positional Index with a Spark application, implementing retrieval and ranking functions, and preparing the documentation and final submission.
 
+## Live Web Simulator
+
+Explore the interactive Healthcare Information Retrieval simulator:
+
+**[Open Healthcare IR Simulator](https://shehab3265a.github.io/Healthcare-Information-Retrieval/)**
+
+The simulator is a browser-based educational demonstration of the sample Healthcare dataset, positional indexing, TF/DF/IDF, TF-IDF normalization, phrase queries, Boolean queries, and ranking. It runs in the browser and is separate from the Python/PySpark application.
+
 ## Assigned Domain and Dataset
 
 - **Assigned domain:** Healthcare
