@@ -1,4 +1,4 @@
-"""Phrase search and cosine-similarity ranking over a positional index.
+"""Phrase search and weighted-TF-IDF cosine ranking over a positional index.
 
 Run from the repository root:
     python src/phrase_queries.py
@@ -13,7 +13,7 @@ import math
 import re
 from collections import Counter
 from pathlib import Path
-from typing import Dict, Iterable, List, Mapping, Sequence, Tuple
+from typing import Dict, Iterable, List, Mapping, Sequence
 
 PostingIndex = Mapping[str, Mapping[str, Sequence[int]]]
 
@@ -23,23 +23,22 @@ def tokenize(text: str) -> List[str]:
     return re.findall(r"\b\w+\b", text.lower())
 
 
-def phrase_matches(index: PostingIndex, phrase: str) -> List[str]:
-    """Return document IDs containing all phrase terms consecutively/in order."""
-    terms = tokenize(phrase)
-    if not terms:
-        return []
+def phrase_occurrences(index: PostingIndex, phrase: str):
+    """Return matching documents and phrase positions in both index and Python conventions.
 
-    # A phrase needs a posting list for every term.
-    if any(term not in index for term in terms):
-        return []
+    Positional-index positions are 1-based. Python starting positions are 0-based.
+    Phrase token ranges are inclusive and use the positional-index convention.
+    """
+    terms = tokenize(phrase)
+    if not terms or any(term not in index for term in terms):
+        return {}
 
     common_docs = set(index[terms[0]])
     for term in terms[1:]:
         common_docs.intersection_update(index[term])
 
-    matches: List[str] = []
+    occurrences = {}
     for doc_id in sorted(common_docs):
-        # Start positions for the first term; every next term must be at +1, +2...
         starts = set(index[terms[0]][doc_id])
         for offset, term in enumerate(terms[1:], start=1):
             starts.intersection_update(
@@ -48,12 +47,28 @@ def phrase_matches(index: PostingIndex, phrase: str) -> List[str]:
             if not starts:
                 break
         if starts:
-            matches.append(doc_id)
-    return matches
+            ordered_starts = sorted(starts)
+            occurrences[doc_id] = {
+                "phrase_token_ranges": [
+                    [start, start + len(terms) - 1] for start in ordered_starts
+                ],
+                "python_starting_positions": [start - 1 for start in ordered_starts],
+            }
+    return occurrences
+
+
+def phrase_matches(index: PostingIndex, phrase: str) -> List[str]:
+    """Return document IDs containing all phrase terms consecutively and in order."""
+    return list(phrase_occurrences(index, phrase))
+
+
+def tf_weight(frequency: int) -> float:
+    """Task 2 logarithmic TF weighting: 1 + log10(tf), for positive TF."""
+    return 1.0 + math.log10(frequency) if frequency > 0 else 0.0
 
 
 def build_document_vectors(index: PostingIndex):
-    """Build TF-IDF vectors using the project-wide Task 2 IDF formula."""
+    """Build document vectors using Task 2 weighted TF and IDF definitions."""
     documents = sorted({doc for postings in index.values() for doc in postings})
     n_docs = len(documents)
     vectors: Dict[str, Dict[str, float]] = {doc: {} for doc in documents}
@@ -67,8 +82,7 @@ def build_document_vectors(index: PostingIndex):
         # Task 2 formula: IDF = log10(N / DF), rounded to four decimals.
         idf[term] = round(math.log10(n_docs / df), 4) if df > 0 else 0.0
         for doc_id, positions in postings.items():
-            tf = len(positions)
-            vectors[doc_id][term] = tf * idf[term]
+            vectors[doc_id][term] = tf_weight(len(positions)) * idf[term]
 
     return vectors, idf
 
@@ -89,34 +103,39 @@ def cosine_similarity(left: Mapping[str, float],
 
 def rank_phrase_matches(index: PostingIndex, phrase: str,
                         matching_docs: Iterable[str] | None = None):
-    """Rank only phrase-matching docs using cosine(query TF-IDF, document TF-IDF)."""
+    """Rank phrase matches using cosine(query weighted-TF-IDF, document weighted-TF-IDF)."""
     docs = list(matching_docs if matching_docs is not None
                 else phrase_matches(index, phrase))
     doc_vectors, idf = build_document_vectors(index)
-    query_terms = tokenize(phrase)
-    query_tf = Counter(query_terms)
+    query_tf = Counter(tokenize(phrase))
     query_vector = {
-        term: frequency * idf[term]
+        term: tf_weight(frequency) * idf[term]
         for term, frequency in query_tf.items() if term in idf
     }
 
     ranked = [
         {
             "document": doc_id,
-            "similarity": cosine_similarity(query_vector, doc_vectors.get(doc_id, {})),
+            "similarity": cosine_similarity(
+                query_vector, doc_vectors.get(doc_id, {})
+            ),
         }
         for doc_id in docs
     ]
-    return sorted(ranked, key=lambda item: (-item["similarity"], item["document"]))
+    ranked.sort(key=lambda item: (-item["similarity"], item["document"]))
+    for item in ranked:
+        item["similarity"] = round(item["similarity"], 4)
+    return ranked
 
 
 def run_queries(index: PostingIndex, phrases: Sequence[str]):
     results = {}
     for phrase in phrases:
-        matches = phrase_matches(index, phrase)
+        occurrences = phrase_occurrences(index, phrase)
         results[phrase] = {
-            "matching_documents": matches,
-            "ranking": rank_phrase_matches(index, phrase, matches),
+            "matching_documents": list(occurrences),
+            "phrase_occurrences": occurrences,
+            "ranking": rank_phrase_matches(index, phrase, occurrences),
         }
     return results
 
@@ -132,14 +151,26 @@ def _self_test():
     assert phrase_matches(sample, "medical research") == ["d1", "d2"]
     assert phrase_matches(sample, "care patient") == []
     assert phrase_matches(sample, "patient missing") == []
+    assert phrase_occurrences(sample, "patient care")["d1"] == {
+        "phrase_token_ranges": [[1, 2]],
+        "python_starting_positions": [0],
+    }
+    assert phrase_occurrences(sample, "patient care")["d3"] == {
+        "phrase_token_ranges": [[1, 2]],
+        "python_starting_positions": [0],
+    }
     ranked = rank_phrase_matches(sample, "patient care")
     assert [row["document"] for row in ranked] == ["d1", "d3"]
     assert all(0.0 <= row["similarity"] <= 1.0 for row in ranked)
+    assert tf_weight(1) == 1.0
+    assert round(tf_weight(2), 4) == 1.301
     print("All phrase-query tests passed.")
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Phrase search and TF-IDF cosine ranking")
+    parser = argparse.ArgumentParser(
+        description="Phrase search and weighted-TF-IDF cosine ranking"
+    )
     parser.add_argument("--index", default="output/positional_index.json",
                         help="Path to positional_index.json")
     parser.add_argument("--output", default="output/phrase_results.json",
@@ -173,7 +204,7 @@ def main():
         if data["ranking"]:
             print("Ranking (document: cosine similarity):")
             for row in data["ranking"]:
-                print(f"  {row['document']}: {row['similarity']:.6f}")
+                print(f"  {row['document']}: {row['similarity']:.4f}")
         else:
             print("Ranking: no matching documents")
     print(f"\nResults saved to: {output_path}")
