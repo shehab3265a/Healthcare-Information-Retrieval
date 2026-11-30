@@ -79,8 +79,8 @@ def build_document_vectors(index: PostingIndex):
     idf: Dict[str, float] = {}
     for term, postings in index.items():
         df = len(postings)
-        # Task 2 formula: IDF = log10(N / DF), rounded to four decimals.
-        idf[term] = round(math.log10(n_docs / df), 4) if df > 0 else 0.0
+        # Task 2 formula: IDF = log10(N / DF); retain full precision for ranking.
+        idf[term] = math.log10(n_docs / df) if df > 0 else 0.0
         for doc_id, positions in postings.items():
             vectors[doc_id][term] = tf_weight(len(positions)) * idf[term]
 
@@ -164,6 +164,15 @@ def _self_test():
     assert all(0.0 <= row["similarity"] <= 1.0 for row in ranked)
     assert tf_weight(1) == 1.0
     assert round(tf_weight(2), 4) == 1.301
+
+    precision_index = {
+        "patient": {f"d{i}": [1] for i in range(1, 10)},
+        "care": {f"d{i}": [2] for i in range(1, 5)},
+        "other": {"d10": [1]},
+    }
+    _, precision_idf = build_document_vectors(precision_index)
+    assert precision_idf["patient"] == math.log10(10 / 9)
+    assert precision_idf["patient"] != round(precision_idf["patient"], 4)
     print("All phrase-query tests passed.")
 
 
