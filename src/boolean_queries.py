@@ -77,11 +77,14 @@ def rank_documents(index: PostingIndex, documents, query_terms):
         for term, tf in query_tf.items() if term in idf
     }
     ranked = [
-        {"document": doc, "similarity": round(
-            cosine_similarity(query_vector, vectors.get(doc, {})), 6)}
+        {"document": doc, "similarity": cosine_similarity(
+            query_vector, vectors.get(doc, {}))}
         for doc in documents
     ]
-    return sorted(ranked, key=lambda item: (-item["similarity"], item["document"]))
+    ranked.sort(key=lambda item: (-item["similarity"], item["document"]))
+    for item in ranked:
+        item["similarity"] = round(item["similarity"], 6)
+    return ranked
 
 
 def run_boolean_queries(index, phrase_results):
