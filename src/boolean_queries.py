@@ -16,6 +16,11 @@ from typing import Mapping, Sequence
 PostingIndex = Mapping[str, Mapping[str, Sequence[int]]]
 
 
+def weighted_tf(tf: int) -> float:
+    """Task 2 TF weighting: 1 + log10(tf), for positive TF."""
+    return 1.0 + math.log10(tf) if tf > 0 else 0.0
+
+
 def phrase_sets_from_results(results: Mapping[str, object]):
     """Read matching-document lists produced by Person 4."""
     required = ("patient care", "medical research")
@@ -47,9 +52,10 @@ def build_tfidf_vectors(index: PostingIndex):
     idf = {}
     for term, postings in index.items():
         df = len(postings)
-        idf[term] = round(math.log10(n_docs / df), 4) if df else 0.0
+        idf[term] = math.log10(n_docs / df) if df else 0.0
         for doc, positions in postings.items():
-            vectors[doc][term] = len(positions) * idf[term]
+            tf = len(positions)
+            vectors[doc][term] = weighted_tf(tf) * idf[term]
     return vectors, idf
 
 
@@ -67,7 +73,7 @@ def rank_documents(index: PostingIndex, documents, query_terms):
     vectors, idf = build_tfidf_vectors(index)
     query_tf = Counter(query_terms)
     query_vector = {
-        term: tf * idf[term]
+        term: weighted_tf(tf) * idf[term]
         for term, tf in query_tf.items() if term in idf
     }
     ranked = [
@@ -116,6 +122,8 @@ def _self_test():
     ranked = rank_documents(sample_index, ["d1", "d4"], ["patient", "care"])
     assert [row["document"] for row in ranked] == ["d1", "d4"]
     assert all(0 <= row["similarity"] <= 1 for row in ranked)
+    assert math.isclose(weighted_tf(1), 1.0)
+    assert math.isclose(weighted_tf(2), 1.3010299956639813)
     assert evaluate_boolean({"patient care": set(), "medical research": set()}) == {
         "patient care AND medical research": [],
         "patient care AND NOT medical research": [],
