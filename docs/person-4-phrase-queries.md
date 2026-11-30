@@ -14,7 +14,7 @@ For example, the phrase `patient care` occurs in document `d5` at token ranges `
 
 Document and query vectors use the Task 2 TF-IDF weighting:
 - Weighted TF = `1 + log10(tf)` for positive term frequency.
-- IDF = `log10(N / DF)`, rounded to four decimal places.
+- IDF = `log10(N / DF)`, kept at full precision during vector and similarity calculations.
 - Similarity = cosine similarity between the query vector and each phrase-matching document vector.
 
 The ranking values in `output/phrase_results.json` are rounded to four decimal places. The ranking is ordered using the unrounded cosine scores.
