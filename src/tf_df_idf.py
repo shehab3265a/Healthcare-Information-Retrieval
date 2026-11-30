@@ -56,7 +56,7 @@ def main():
             for doc, val in tf_result[term].items()
             if val > 0
         }
-        print(f"{term}: { {doc: round(value, 4) for doc, value in counts.items()} }")
+        print(f"{term}: {counts}")
 
     print("\nWeighted TF (non-zero):")
 
