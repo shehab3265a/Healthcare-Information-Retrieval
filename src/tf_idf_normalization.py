@@ -5,9 +5,7 @@ from pathlib import Path
 project_dir = Path(__file__).resolve().parent.parent
 output_folder = project_dir / "output"
 
-files = [p for p in output_folder.iterdir() if p.is_file() and "tf_df_idf" in p.name]
-
-input_path = files[0]
+input_path = output_folder / "tf_df_idf.json"
 output_path = output_folder / "tfidf_normalized.json"
 
 with open(input_path, "r", encoding="utf-8") as f:
@@ -27,13 +25,13 @@ for term in terms:
     term_idf = idf.get(term, 0.0)
     for doc in docs:
         w_tf = weighted_tf[term].get(doc, 0.0)
-        tfidf[term][doc] = round(w_tf * term_idf, 4)
+        tfidf[term][doc] = w_tf * term_idf
 
 # 2) Calculate Euclidean length for each document
 doc_lengths = {}
 for doc in docs:
     s = sum(tfidf[term][doc] ** 2 for term in terms)
-    doc_lengths[doc] = round(math.sqrt(s), 4) if s > 0 else 0.0
+    doc_lengths[doc] = math.sqrt(s) if s > 0 else 0.0
 
 # 3) Calculate Normalized TF-IDF Matrix
 norm_tfidf = {}
@@ -41,19 +39,21 @@ for term in terms:
     norm_tfidf[term] = {}
     for doc in docs:
         length = doc_lengths[doc]
-        norm_tfidf[term][doc] = round(tfidf[term][doc] / length, 4) if length > 0 else 0.0
+        norm_tfidf[term][doc] = tfidf[term][doc] / length if length > 0 else 0.0
 
 print("Document Vector Lengths:")
 for doc in docs:
-    print(f"  {doc}: {doc_lengths[doc]}")
+    print(f"  {doc}: {doc_lengths[doc]:.4f}")
 
 print("\nTF-IDF Matrix:")
 for term in terms:
-    print(f"  {term}: {tfidf[term]}")
+    display_values = {doc: round(value, 4) for doc, value in tfidf[term].items()}
+    print(f"  {term}: {display_values}")
 
 print("\nNormalized TF-IDF Matrix:")
 for term in terms:
-    print(f"  {term}: {norm_tfidf[term]}")
+    display_values = {doc: round(value, 4) for doc, value in norm_tfidf[term].items()}
+    print(f"  {term}: {display_values}")
 
 final_data = {
     "tfidf": tfidf,
