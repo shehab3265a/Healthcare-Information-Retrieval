@@ -19,11 +19,11 @@
         "ranking": [
             {
                 "document": "d1",
-                "similarity": 1.0
+                "similarity": 1
             },
             {
                 "document": "d6",
-                "similarity": 0.225299
+                "similarity": 0.225318
             }
         ],
         "logic": "patient care phrase matches excluding medical research phrase matches"
