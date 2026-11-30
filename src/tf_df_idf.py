@@ -30,7 +30,7 @@ def main():
 
         # Weighted TF
         weighted_tf_result[term] = {
-            doc: round(1 + math.log10(tf), 4) if tf > 0 else 0
+            doc: 1 + math.log10(tf) if tf > 0 else 0
             for doc, tf in tf_result[term].items()
         }
 
@@ -40,13 +40,13 @@ def main():
 
         # IDF
         idf = math.log10(NUM_DOCS / df) if df > 0 else 0
-        idf_result[term] = round(idf, 4)
+        idf_result[term] = idf
 
     print("Term | DF | IDF")
     print("-" * 35)
 
     for term in sorted(pos_index.keys()):
-        print(f"{term} | {df_result[term]} | {idf_result[term]}")
+        print(f"{term} | {df_result[term]} | {idf_result[term]:.4f}")
 
     print("\nRaw TF (non-zero):")
 
@@ -56,7 +56,7 @@ def main():
             for doc, val in tf_result[term].items()
             if val > 0
         }
-        print(f"{term}: {counts}")
+        print(f"{term}: { {doc: round(value, 4) for doc, value in counts.items()} }")
 
     print("\nWeighted TF (non-zero):")
 
