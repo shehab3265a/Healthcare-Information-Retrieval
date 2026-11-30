@@ -66,7 +66,8 @@ def main():
             for doc, val in weighted_tf_result[term].items()
             if val > 0
         }
-        print(f"{term}: {counts}")
+        display_counts = {doc: round(value, 4) for doc, value in counts.items()}
+        print(f"{term}: {display_counts}")
 
     final_output = {
         "tf": tf_result,
