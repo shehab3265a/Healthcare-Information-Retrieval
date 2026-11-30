@@ -6,7 +6,7 @@
         "ranking": [
             {
                 "document": "d5",
-                "similarity": 0.83532
+                "similarity": 0.829603
             }
         ],
         "logic": "intersection of the two phrase-match sets"
